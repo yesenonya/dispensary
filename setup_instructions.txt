@@ -1,0 +1,30 @@
+DATABASE SETUP INSTRUCTIONS
+
+If the automatic import doesn't work, follow these manual steps:
+
+1. Open phpMyAdmin: http://localhost/phpmyadmin
+
+2. Create the database:
+   - Click "New" in the left sidebar
+   - Enter database name: ebenezer_dispensary
+   - Click "Create"
+
+3. Select the database:
+   - Click on "ebenezer_dispensary" in the left sidebar
+
+4. Run the SQL commands:
+   - Click on the "SQL" tab
+   - Copy and paste the contents of database_setup.sql
+   - Click "Go" to execute
+
+5. Verify tables were created:
+   - You should see tables like: users, patients, products, sales, etc.
+
+6. Test the system:
+   - Go to: http://localhost/dispensary/
+   - Login with: admin / 1234
+
+TROUBLESHOOTING:
+- Make sure MySQL is running in XAMPP
+- Check for any SQL syntax errors during import
+- Verify file permissions on the SQL file

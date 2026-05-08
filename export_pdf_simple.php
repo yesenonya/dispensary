@@ -1,0 +1,404 @@
+<?php
+require_once 'config.php';
+
+// Check if user is logged in
+requireLogin();
+
+// Initialize database connection
+$database = new Database();
+$db = $database->getConnection();
+
+$user = getCurrentUser();
+$branch = $_SESSION['branch'] ?? 'HQ';
+
+// Get report type and period from URL
+$report_type = $_GET['type'] ?? 'sales';
+$period = $_GET['period'] ?? 'daily';
+
+// Generate report data
+$data = getReportData($report_type, $period, $branch, $db);
+
+// Generate HTML content for printing
+$html = generatePrintableHTML($report_type, $period, $branch, $user, $data);
+
+// Output HTML with print-friendly styling
+echo $html;
+
+function generatePrintableHTML($report_type, $period, $branch, $user, $data) {
+    $title = ucfirst($report_type) . ' Report - ' . ucfirst($period);
+    
+    return '<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>' . $title . '</title>
+    <style>
+        @media print {
+            body { font-size: 12px; line-height: 1.2; }
+            .no-print { display: none !important; }
+            .page-break { page-break-before: always; }
+        }
+        
+        body { 
+            font-family: Arial, sans-serif; 
+            margin: 20px; 
+            line-height: 1.4;
+            color: #000;
+        }
+        
+        .header { 
+            text-align: center; 
+            margin-bottom: 30px; 
+            border-bottom: 2px solid #333;
+            padding-bottom: 20px;
+        }
+        
+        .header h1 { 
+            color: #1D9E75; 
+            margin: 0 0 10px 0;
+            font-size: 24px;
+        }
+        
+        .header p { 
+            margin: 5px 0; 
+            color: #666; 
+            font-size: 14px;
+        }
+        
+        .summary { 
+            margin-bottom: 30px; 
+            background: #f9f9f9;
+            padding: 15px;
+            border: 1px solid #ddd;
+        }
+        
+        .summary h2 { 
+            color: #333; 
+            margin-bottom: 10px;
+            font-size: 18px;
+        }
+        
+        .summary table { 
+            width: 100%; 
+            border-collapse: collapse; 
+            margin-bottom: 10px;
+        }
+        
+        .summary th, .summary td { 
+            border: 1px solid #ddd; 
+            padding: 8px; 
+            text-align: left; 
+            background: #fff;
+        }
+        
+        .summary th { 
+            background: #f5f5f5; 
+            font-weight: bold;
+        }
+        
+        .details { 
+            margin-bottom: 30px; 
+        }
+        
+        .details h2 { 
+            color: #333; 
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+        
+        .details table { 
+            width: 100%; 
+            border-collapse: collapse; 
+            margin-bottom: 20px;
+        }
+        
+        .details th, .details td { 
+            border: 1px solid #ddd; 
+            padding: 8px; 
+            text-align: left; 
+            font-size: 12px;
+        }
+        
+        .details th { 
+            background: #f5f5f5; 
+            font-weight: bold;
+            text-transform: uppercase;
+            font-size: 11px;
+        }
+        
+        .details tr:nth-child(even) { 
+            background: #f9f9f9; 
+        }
+        
+        .footer { 
+            margin-top: 40px; 
+            text-align: center; 
+            font-size: 10px; 
+            color: #666;
+            border-top: 1px solid #ddd;
+            padding-top: 20px;
+        }
+        
+        .print-btn {
+            background: #1D9E75;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-bottom: 20px;
+        }
+        
+        .print-btn:hover {
+            background: #0F6E56;
+        }
+        
+        .amount {
+            text-align: right !important;
+            font-family: monospace;
+        }
+        
+        .center {
+            text-align: center !important;
+        }
+        
+        .no-data {
+            text-align: center;
+            color: #666;
+            font-style: italic;
+            padding: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="no-print">
+        <button class="print-btn" onclick="window.print()">🖨️ Print Report</button>
+        <button class="print-btn" onclick="window.close()">❌ Close</button>
+        <p style="color: #666; margin-bottom: 20px;">
+            💡 <strong>Tip:</strong> Use "Print to PDF" or "Save as PDF" in your browser\'s print dialog to create a PDF file.
+        </p>
+    </div>
+    
+    <div class="header">
+        <h1>⚕ Ebenezer Dispensary</h1>
+        <p><strong>' . $title . '</strong></p>
+        <p>Branch: ' . $branch . ' | Generated: ' . date('Y-m-d H:i:s') . '</p>
+        <p>Generated by: ' . $user['full_name'] . ' (' . $user['role'] . ')</p>
+    </div>
+    
+    <div class="summary">
+        <h2>📊 Summary</h2>
+        <table>
+            <tr><th>Total Records</th><td class="center">' . $data['total_records'] . '</td></tr>
+            <tr><th>Total Amount</th><td class="amount">TZS ' . number_format($data['total_amount'], 2) . '</td></tr>
+            <tr><th>Average Amount</th><td class="amount">TZS ' . number_format($data['average_amount'], 2) . '</td></tr>
+        </table>
+    </div>
+    
+    <div class="details">
+        <h2>📋 Detailed Transactions</h2>
+        <table>';
+    
+    // Add table headers based on report type
+    if ($report_type === 'sales') {
+        $html .= '
+            <tr>
+                <th>Receipt #</th>
+                <th>Date</th>
+                <th>Customer</th>
+                <th>Items</th>
+                <th>Total</th>
+                <th>Payment</th>
+            </tr>';
+        
+        if (empty($data['transactions'])) {
+            $html .= '<tr><td colspan="6" class="no-data">No sales records found for this period</td></tr>';
+        } else {
+            foreach ($data['transactions'] as $sale) {
+                $receipt_num = 'RCP' . date('Ymd', strtotime($sale['created_at'])) . sprintf('%03d', $sale['transaction_count'] ?? 1);
+                $html .= '
+                <tr>
+                    <td>#' . $receipt_num . '</td>
+                    <td>' . date('M j, Y H:i', strtotime($sale['created_at'])) . '</td>
+                    <td>' . htmlspecialchars($sale['patient_name'] ?? 'Walk-in') . '</td>
+                    <td class="center">' . $sale['item_count'] . '</td>
+                    <td class="amount">TZS ' . number_format($sale['total_amount'], 2) . '</td>
+                    <td>' . htmlspecialchars($sale['payment_method']) . '</td>
+                </tr>';
+            }
+        }
+        
+    } elseif ($report_type === 'purchases') {
+        $html .= '
+            <tr>
+                <th>Purchase #</th>
+                <th>Date</th>
+                <th>Supplier</th>
+                <th>Items</th>
+                <th>Total</th>
+                <th>Payment</th>
+            </tr>';
+        
+        if (empty($data['transactions'])) {
+            $html .= '<tr><td colspan="6" class="no-data">No purchase records found for this period</td></tr>';
+        } else {
+            foreach ($data['transactions'] as $purchase) {
+                $purchase_num = 'PUR' . date('Ymd', strtotime($purchase['created_at'])) . sprintf('%03d', $purchase['transaction_count'] ?? 1);
+                $html .= '
+                <tr>
+                    <td>#' . $purchase_num . '</td>
+                    <td>' . date('M j, Y H:i', strtotime($purchase['created_at'])) . '</td>
+                    <td>' . htmlspecialchars($purchase['supplier_name'] ?? 'Unknown') . '</td>
+                    <td class="center">1</td>
+                    <td class="amount">TZS ' . number_format($purchase['total_amount'], 2) . '</td>
+                    <td>' . htmlspecialchars($purchase['payment_method']) . '</td>
+                </tr>';
+            }
+        }
+        
+    } elseif ($report_type === 'expenses') {
+        $html .= '
+            <tr>
+                <th>Expense #</th>
+                <th>Date</th>
+                <th>Description</th>
+                <th>Category</th>
+                <th>Amount</th>
+                <th>Payment</th>
+            </tr>';
+        
+        if (empty($data['transactions'])) {
+            $html .= '<tr><td colspan="6" class="no-data">No expense records found for this period</td></tr>';
+        } else {
+            foreach ($data['transactions'] as $expense) {
+                $html .= '
+                <tr>
+                    <td>#' . $expense['id'] . '</td>
+                    <td>' . date('M j, Y H:i', strtotime($expense['created_at'])) . '</td>
+                    <td>' . htmlspecialchars($expense['description']) . '</td>
+                    <td>' . htmlspecialchars($expense['category']) . '</td>
+                    <td class="amount">TZS ' . number_format($expense['amount'], 2) . '</td>
+                    <td>' . htmlspecialchars($expense['payment_method']) . '</td>
+                </tr>';
+            }
+        }
+    }
+    
+    $html .= '
+        </table>
+    </div>
+    
+    <div class="footer">
+        <p>© ' . date('Y') . ' Ebenezer Dispensary Management System</p>
+        <p>This is a computer-generated document and does not require a signature</p>
+        <p>Page 1 of 1</p>
+    </div>
+    
+    <script>
+        // Auto-print when page loads (optional)
+        // window.onload = function() {
+        //     setTimeout(function() {
+        //         window.print();
+        //     }, 500);
+        // };
+    </script>
+</body>
+</html>';
+}
+
+function getReportData($report_type, $period, $branch, $db) {
+    $date_condition = getDateCondition($period, $report_type);
+    
+    $data = [
+        'total_records' => 0,
+        'total_amount' => 0,
+        'average_amount' => 0,
+        'transactions' => []
+    ];
+    
+    try {
+        if ($report_type === 'sales') {
+            // Enhanced query with proper table prefix
+            $query = "SELECT s.*, p.name as patient_name,
+                     (SELECT COUNT(*) FROM sale_items si WHERE si.sale_id = s.new_id) as item_count
+                     FROM sales s 
+                     LEFT JOIN patients p ON s.patient_id = p.id 
+                     WHERE s.branch = :branch AND $date_condition 
+                     ORDER BY s.created_at DESC";
+            
+            $stmt = $db->prepare($query);
+            $stmt->bindParam(':branch', $branch);
+            $stmt->execute();
+            $transactions = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            
+            $data['transactions'] = $transactions;
+            $data['total_records'] = count($transactions);
+            $data['total_amount'] = array_sum(array_column($transactions, 'total_amount'));
+            
+        } elseif ($report_type === 'purchases') {
+            $query = "SELECT p.*, sup.name as supplier_name 
+                     FROM purchases p 
+                     LEFT JOIN suppliers sup ON p.supplier_id = sup.id 
+                     WHERE p.branch = :branch AND $date_condition 
+                     ORDER BY p.created_at DESC";
+            
+            $stmt = $db->prepare($query);
+            $stmt->bindParam(':branch', $branch);
+            $stmt->execute();
+            $transactions = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            
+            $data['transactions'] = $transactions;
+            $data['total_records'] = count($transactions);
+            $data['total_amount'] = array_sum(array_column($transactions, 'total_amount'));
+            
+        } elseif ($report_type === 'expenses') {
+            $query = "SELECT * FROM expenses 
+                     WHERE branch = :branch AND $date_condition 
+                     ORDER BY created_at DESC";
+            
+            $stmt = $db->prepare($query);
+            $stmt->bindParam(':branch', $branch);
+            $stmt->execute();
+            $transactions = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            
+            $data['transactions'] = $transactions;
+            $data['total_records'] = count($transactions);
+            $data['total_amount'] = array_sum(array_column($transactions, 'amount'));
+        }
+        
+        $data['average_amount'] = $data['total_records'] > 0 ? $data['total_amount'] / $data['total_records'] : 0;
+        
+    } catch (PDOException $e) {
+        error_log("Error getting report data: " . $e->getMessage());
+    }
+    
+    return $data;
+}
+
+function getDateCondition($period, $report_type) {
+    switch ($period) {
+        case 'daily':
+            if ($report_type === 'sales') return "DATE(s.created_at) = CURDATE()";
+            if ($report_type === 'purchases') return "DATE(p.created_at) = CURDATE()";
+            return "DATE(created_at) = CURDATE()"; // expenses
+        case 'weekly':
+            if ($report_type === 'sales') return "YEARWEEK(s.created_at) = YEARWEEK(CURDATE())";
+            if ($report_type === 'purchases') return "YEARWEEK(p.created_at) = YEARWEEK(CURDATE())";
+            return "YEARWEEK(created_at) = YEARWEEK(CURDATE())"; // expenses
+        case 'monthly':
+            if ($report_type === 'sales') return "YEAR(s.created_at) = YEAR(CURDATE()) AND MONTH(s.created_at) = MONTH(CURDATE())";
+            if ($report_type === 'purchases') return "YEAR(p.created_at) = YEAR(CURDATE()) AND MONTH(p.created_at) = MONTH(CURDATE())";
+            return "YEAR(created_at) = YEAR(CURDATE()) AND MONTH(created_at) = MONTH(CURDATE())"; // expenses
+        case 'annual':
+            if ($report_type === 'sales') return "YEAR(s.created_at) = YEAR(CURDATE())";
+            if ($report_type === 'purchases') return "YEAR(p.created_at) = YEAR(CURDATE())";
+            return "YEAR(created_at) = YEAR(CURDATE())"; // expenses
+        default:
+            if ($report_type === 'sales') return "DATE(s.created_at) = CURDATE()";
+            if ($report_type === 'purchases') return "DATE(p.created_at) = CURDATE()";
+            return "DATE(created_at) = CURDATE()"; // expenses
+    }
+}
+?>

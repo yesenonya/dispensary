@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Ebenezer Dispensary — Management System</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    :root {
+      --bg-primary: #ffffff;
+      --bg-secondary: #f5f5f4;
+      --text-primary: #1a1a1a;
+      --text-secondary: #6b7280;
+      --border: #e5e7eb;
+      --border-light: #f0f0f0;
+      --green: #1D9E75;
+      --green-dark: #0F6E56;
+      --amber: #BA7517;
+      --red: #A32D2D;
+      --blue: #185FA5;
+      --purple: #534AB7;
+      --radius-sm: 6px;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: var(--text-primary); font-size: 13px; background: var(--bg-secondary); }
+    .app { display: flex; min-height: 100vh; }
+
+    /* SIDEBAR */
+    .sidebar { width: 195px; min-width: 195px; background: var(--bg-secondary); border-right: 1px solid var(--border); display: flex; flex-direction: column; position: fixed; top: 0; left: 0; height: 100vh; z-index: 10; overflow-y: auto; }
+    .s-logo { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+    .s-logo .brand { font-size: 14px; font-weight: 700; color: var(--green); }
+    .s-logo .sub { font-size: 10px; color: var(--text-secondary); }
+    .branch-bar { padding: 7px 10px; border-bottom: 1px solid var(--border); background: var(--bg-primary); }
+    .branch-bar select { width: 100%; font-size: 11px; padding: 4px 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-primary); }
+    .s-user { display: flex; align-items: center; gap: 7px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+    .av { width: 28px; height: 28px; border-radius: 50%; background: var(--green); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; flex-shrink: 0; }
+    .su-name { font-size: 11px; font-weight: 600; }
+    .su-role { font-size: 10px; color: var(--text-secondary); }
+    .nav-sep { font-size: 10px; color: var(--text-secondary); padding: 9px 16px 3px; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+    .nav-item { display: flex; align-items: center; gap: 8px; padding: 7px 16px; font-size: 12px; cursor: pointer; color: var(--text-secondary); border-left: 3px solid transparent; transition: all 0.15s; }
+    .nav-item:hover { background: var(--bg-primary); color: var(--text-primary); }
+    .nav-item.active { background: var(--bg-primary); color: var(--green); font-weight: 600; border-left-color: var(--green); }
+    .clock-bar { padding: 10px 14px; border-top: 1px solid var(--border); margin-top: auto; }
+
+    /* MAIN */
+    .main { flex: 1; margin-left: 195px; padding: 20px; min-height: 100vh; }
+    .page { display: none; }
+    .page.active { display: block; }
+    .pg-title { font-size: 18px; font-weight: 700; margin-bottom: 16px; }
+
+    /* CARDS & GRIDS */
+    .metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 18px; }
+    .mc { background: var(--bg-primary); border-radius: var(--radius-md); padding: 12px 14px; border: 1px solid var(--border); }
+    .mc-label { font-size: 10px; color: var(--text-secondary); margin-bottom: 5px; font-weight: 500; text-transform: uppercase; letter-spacing: .04em; }
+    .mc-val { font-size: 20px; font-weight: 700; }
+    .green { color: var(--green); } .amber { color: var(--amber); } .red { color: var(--red); } .blue { color: var(--blue); } .purple { color: var(--purple); }
+    .card { background: var(--bg-primary); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px; margin-bottom: 14px; }
+    .card-title { font-size: 11px; font-weight: 700; color: var(--text-secondary); margin-bottom: 12px; text-transform: uppercase; letter-spacing: .05em; }
+
+    /* TABLES */
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th { text-align: left; padding: 7px 8px; font-size: 10px; font-weight: 700; color: var(--text-secondary); border-bottom: 1px solid var(--border); text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
+    td { padding: 8px 8px; border-bottom: 1px solid var(--border-light); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #f9f9f8; }
+
+    /* BADGES */
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 20px; font-size: 10px; font-weight: 600; }
+    .bg { background: #dcfce7; color: #166534; }
+    .ba { background: #fef3c7; color: #92400e; }
+    .br { background: #fee2e2; color: #991b1b; }
+    .bb { background: #dbeafe; color: #1e40af; }
+    .bp { background: #ede9fe; color: #4c1d95; }
+
+    /* FORMS */
+    .fg { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+    .fg label { font-size: 11px; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+    input, select, textarea { width: 100%; padding: 7px 10px; font-size: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-primary); color: var(--text-primary); transition: border-color 0.15s; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 2px rgba(29,158,117,0.12); }
+    .fr { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .fr3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+
+    /* BUTTONS */
+    .btn { padding: 7px 14px; border-radius: var(--radius-sm); font-size: 12px; cursor: pointer; font-weight: 600; border: 1px solid var(--border); background: var(--bg-primary); color: var(--text-primary); transition: all 0.15s; }
+    .btn:hover { background: var(--bg-secondary); }
+    .btn-p { background: var(--green); color: #fff; border-color: var(--green); }
+    .btn-p:hover { background: var(--green-dark); }
+    .btn-r { background: var(--red); color: #fff; border-color: var(--red); }
+    .btn-r:hover { background: #7a1f1f; }
+    .btn-b { background: var(--blue); color: #fff; border-color: var(--blue); }
+    .btn-sm { padding: 4px 9px; font-size: 11px; }
+    .brow { display: flex; gap: 7px; margin-top: 12px; justify-content: flex-end; }
+
+    /* LAYOUT HELPERS */
+    .sec-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .tabs { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
+    .tab { padding: 7px 14px; font-size: 12px; cursor: pointer; color: var(--text-secondary); border-bottom: 2px solid transparent; margin-bottom: -1px; font-weight: 500; }
+    .tab.active { color: var(--green); border-bottom-color: var(--green); font-weight: 700; }
+    .search-bar { display: flex; gap: 7px; margin-bottom: 12px; }
+    .search-bar input { flex: 1; }
+    .period-btns { display: flex; gap: 6px; margin-bottom: 14px; }
+    .pb { padding: 4px 12px; font-size: 11px; border: 1px solid var(--border); border-radius: 20px; cursor: pointer; background: var(--bg-primary); color: var(--text-secondary); font-weight: 500; }
+    .pb.active { background: var(--green); color: #fff; border-color: var(--green); }
+    .chart-wrap { position: relative; width: 100%; height: 200px; }
+
+    /* MODAL OVERLAY */
+    .overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.45); align-items: flex-start; justify-content: center; z-index: 200; padding-top: 40px; overflow-y: auto; }
+    .overlay.open { display: flex; }
+    .modal { background: var(--bg-primary); border-radius: var(--radius-lg); padding: 20px; width: 380px; border: 1px solid var(--border); max-height: 88vh; overflow-y: auto; margin-bottom: 30px; }
+    .modal-title { font-size: 14px; font-weight: 700; margin-bottom: 14px; }
+
+    /* RECEIPT */
+    .receipt-hd { text-align: center; border-bottom: 1px dashed var(--border); padding-bottom: 12px; margin-bottom: 12px; }
+    .rb { font-size: 16px; font-weight: 700; color: var(--green); }
+    .rs { font-size: 11px; color: var(--text-secondary); }
+    .rl { display: flex; justify-content: space-between; font-size: 12px; padding: 3px 0; }
+    .rl.bold { font-weight: 700; border-top: 1px solid var(--border); margin-top: 6px; padding-top: 6px; }
+    .receipt-ft { text-align: center; font-size: 10px; color: var(--text-secondary); margin-top: 12px; border-top: 1px dashed var(--border); padding-top: 10px; }
+
+    /* LOGIN */
+    .login-wrap { display: flex; align-items: center; justify-content: center; min-height: 100vh; background: linear-gradient(135deg, #f0faf7 0%, #e8f5f0 100%); }
+    .login-box { background: var(--bg-primary); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 32px; width: 340px; box-shadow: 0 10px 40px rgba(0,0,0,0.08); }
+    .login-logo { text-align: center; margin-bottom: 24px; }
+    .login-logo .lb { font-size: 20px; font-weight: 800; color: var(--green); }
+    .login-logo .ls { font-size: 12px; color: var(--text-secondary); }
+
+    /* ALERTS */
+    .alert { padding: 8px 12px; border-radius: var(--radius-sm); font-size: 12px; margin-bottom: 10px; }
+    .alert-r { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+    .alert-g { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+    .alert-a { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+
+    /* PATIENT CARD */
+    .patient-card { background: var(--bg-primary); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px; margin-bottom: 8px; cursor: pointer; transition: all 0.15s; }
+    .patient-card:hover { border-color: var(--green); box-shadow: 0 2px 8px rgba(29,158,117,0.1); }
+
+    /* EXPIRY ROWS */
+    .expiry-critical td { background: #fff1f1 !important; }
+    .expiry-warn td { background: #fffbeb !important; }
+
+    /* BRANCH BADGE */
+    .branch-badge { display: inline-block; padding: 2px 9px; border-radius: 20px; font-size: 11px; font-weight: 600; background: #dbeafe; color: var(--blue); margin-left: 8px; }
+
+    /* SCROLLBAR */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+
+    /* PRINT */
+    @media print {
+      .sidebar, .nav-item, .brow, .btn, .search-bar, .period-btns, .tabs, .sec-hd button { display: none !important; }
+      .main { margin-left: 0 !important; }
+      .overlay { display: flex !important; position: static !important; background: none !important; }
+      .modal { box-shadow: none !important; border: none !important; width: 100% !important; }
+    }
+
+    /* 2-col grid */
+    .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  </style>
+</head>
+<body>
+
+<!-- ===== LOGIN ===== -->
+<div id="login-screen" class="login-wrap">
+  <div class="login-box">
+    <div class="login-logo">
+      <div style="font-size:36px;margin-bottom:6px">💊</div>
+      <div class="lb">Ebenezer Dispensary</div>
+      <div class="ls">Multi-Branch Management System</div>
+    </div>
+    <div id="login-err" style="display:none" class="alert alert-r">❌ Invalid username or PIN</div>
+    <div class="fg"><label>Username</label><input id="l-user" placeholder="Enter username" onkeydown="if(event.key==='Enter')doLogin()"/></div>
+    <div class="fg"><label>PIN</label><input id="l-pin" type="password" placeholder="Enter PIN" onkeydown="if(event.key==='Enter')doLogin()"/></div>
+    <div class="fg"><label>Branch</label>
+      <select id="l-branch">
+        <option value="HQ">HQ — Kariakoo, Dar es Salaam</option>
+        <option value="Mikocheni">Mikocheni Branch</option>
+        <option value="Mbagala">Mbagala Branch</option>
+        <option value="Mwanza">Mwanza Branch</option>
+      </select>
+    </div>
+    <button class="btn btn-p" style="width:100%;margin-top:8px;padding:10px;font-size:13px" onclick="doLogin()">Sign in →</button>
+    <div style="margin-top:14px;font-size:11px;color:var(--text-secondary);text-align:center;line-height:1.8">
+      <strong>Demo accounts:</strong><br>
+      admin / 1234 &nbsp;|&nbsp; cashier / 5678 &nbsp;|&nbsp; pharmacist / 9999
+    </div>
+  </div>
+</div>
+
+<!-- ===== MAIN APP ===== -->
+<div id="main-app" style="display:none">
+<div class="app">
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+  <div class="s-logo">
+    <div class="brand">⚕ Ebenezer</div>
+    <div class="sub">Dispensary System v3</div>
+  </div>
+  <div class="branch-bar">
+    <select id="sb-branch-sel" onchange="switchBranch(this.value)">
+      <option value="HQ">HQ — Kariakoo</option>
+      <option value="Mikocheni">Mikocheni Branch</option>
+      <option value="Mbagala">Mbagala Branch</option>
+      <option value="Mwanza">Mwanza Branch</option>
+    </select>
+  </div>
+  <div class="s-user">
+    <div class="av" id="sb-av">AD</div>
+    <div><div class="su-name" id="sb-name">Admin</div><div class="su-role" id="sb-role">Administrator</div></div>
+  </div>
+  <div style="flex:1;overflow-y:auto">
+    <div class="nav-sep">Operations</div>
+    <div class="nav-item active" onclick="nav('dashboard',this)">◈ Dashboard</div>
+    <div class="nav-item" onclick="nav('sales',this)">↑ Sales (POS)</div>
+    <div class="nav-item" onclick="nav('purchases',this)">↓ Purchases</div>
+    <div class="nav-item" onclick="nav('expenses',this)">$ Expenses</div>
+    <div class="nav-sep">Clinical</div>
+    <div class="nav-item" onclick="nav('patients',this)">♥ Patients</div>
+    <div class="nav-item" onclick="nav('prescriptions',this)">Rx Prescriptions</div>
+    <div class="nav-sep">Management</div>
+    <div class="nav-item" onclick="nav('inventory',this)">▦ Inventory</div>
+    <div class="nav-item" onclick="nav('expiry',this)">⚠ Expiry Alerts</div>
+    <div class="nav-item" onclick="nav('suppliers',this)">◎ Suppliers</div>
+    <div class="nav-item" onclick="nav('reports',this)">◫ Reports</div>
+    <div class="nav-item" onclick="nav('history',this)">≡ History</div>
+    <div class="nav-item" onclick="nav('branches',this)">⊞ Branches</div>
+    <div id="staff-nav">
+      <div class="nav-sep">Admin</div>
+      <div class="nav-item" onclick="nav('staff',this)">♟ Staff Accounts</div>
+    </div>
+  </div>
+  <div class="clock-bar">
+    <div id="sb-clock" style="font-weight:700;font-size:13px;color:var(--text-primary)"></div>
+    <div id="sb-date" style="font-size:10px;color:var(--text-secondary)"></div>
+    <button class="btn btn-r btn-sm" style="margin-top:6px;width:100%" onclick="doLogout()">Sign out</button>
+  </div>
+</div>
+
+<!-- MAIN CONTENT -->
+<div class="main">
+
+<!-- DASHBOARD -->
+<div class="page active" id="page-dashboard">
+  <div class="sec-hd">
+    <div class="pg-title">Dashboard <span class="branch-badge" id="d-branch-lbl">HQ</span></div>
+  </div>
+  <div class="metric-grid">
+    <div class="mc"><div class="mc-label">Today's Sales</div><div class="mc-val green" id="d-sales">TZS 0</div></div>
+    <div class="mc"><div class="mc-label">Today's Purchases</div><div class="mc-val amber" id="d-purch">TZS 0</div></div>
+    <div class="mc"><div class="mc-label">Expenses</div><div class="mc-val red" id="d-exp">TZS 0</div></div>
+    <div class="mc"><div class="mc-label">Net Profit</div><div class="mc-val green" id="d-profit">TZS 0</div></div>
+    <div class="mc"><div class="mc-label">Patients</div><div class="mc-val blue" id="d-pts">0</div></div>
+    <div class="mc"><div class="mc-label">Pending Rx</div><div class="mc-val purple" id="d-rx">0</div></div>
+  </div>
+  <div class="g2">
+    <div class="card"><div class="card-title">⚠ Stock & Expiry Alerts</div><div id="d-alerts"></div></div>
+    <div class="card"><div class="card-title">📋 Recent Activity</div><div id="d-activity" style="font-size:12px;color:var(--text-secondary)">No activity yet today.</div></div>
+  </div>
+</div>
+
+<!-- SALES POS -->
+<div class="page" id="page-sales">
+  <div class="pg-title">New Sale — Point of Sale</div>
+  <div class="g2">
+    <div class="card">
+      <div class="card-title">Add Items</div>
+      <div class="fg"><label>Patient / Customer</label><select id="sp-pt"><option value="">Walk-in customer</option></select></div>
+      <div class="fg"><label>Product</label><select id="sp"><option value="">-- select product --</option></select></div>
+      <div class="fr">
+        <div class="fg"><label>Quantity</label><input type="number" id="sq" value="1" min="1"/></div>
+        <div class="fg"><label>Payment method</label>
+          <select id="sm"><option>Cash</option><option>M-Pesa</option><option>Card</option><option>Insurance</option><option>NHIF</option></select>
+        </div>
+      </div>
+      <div class="fr">
+        <div class="fg"><label>Link Prescription</label><select id="srx"><option value="">None</option></select></div>
+        <div class="fg"><label>Discount %</label><input type="number" id="sdisc" value="0" min="0" max="100"/></div>
+      </div>
+      <button class="btn btn-p" onclick="addSaleItem()">+ Add Item</button>
+    </div>
+    <div class="card">
+      <div class="card-title">Current Sale</div>
+      <table><thead><tr><th>Product</th><th style="width:38px">Qty</th><th style="width:80px">Price</th><th style="width:30px"></th></tr></thead>
+      <tbody id="s-items"><tr><td colspan="4" style="text-align:center;color:var(--text-secondary);padding:14px;font-size:11px">No items added yet</td></tr></tbody></table>
+      <div style="margin-top:10px;text-align:right;font-size:12px;line-height:1.9">
+        <div>Subtotal: <strong id="s-sub">TZS 0</strong></div>
+        <div>Discount: <strong id="s-disc-lbl" class="red">- TZS 0</strong></div>
+        <div>VAT (18%): <strong id="s-vat">TZS 0</strong></div>
+        <div style="font-size:15px;font-weight:700;margin-top:5px;border-top:1px solid var(--border);padding-top:6px">Total: <span id="s-total" class="green">TZS 0</span></div>
+      </div>
+      <div class="brow">
+        <button class="btn btn-sm" onclick="clearSale()">Clear</button>
+        <button class="btn btn-sm btn-p" onclick="completeSale()">✓ Complete & Print Receipt</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PURCHASES -->
+<div class="page" id="page-purchases">
+  <div class="pg-title">Record Purchase</div>
+  <div class="g2">
+    <div class="card">
+      <div class="card-title">Purchase Details</div>
+      <div class="fg"><label>Supplier</label><select id="pu-sup-sel"><option value="">-- select supplier --</option></select></div>
+      <div class="fr">
+        <div class="fg"><label>Product</label><select id="pu-prod"><option value="">-- select --</option></select></div>
+        <div class="fg"><label>Quantity</label><input type="number" id="pu-qty" value="100" min="1"/></div>
+      </div>
+      <div class="fr">
+        <div class="fg"><label>Unit Cost (TZS)</label><input type="number" id="pu-cost" placeholder="e.g. 800"/></div>
+        <div class="fg"><label>Invoice #</label><input id="pu-inv" placeholder="INV-001"/></div>
+      </div>
+      <div class="fg"><label>Expiry Date</label><input type="date" id="pu-exp"/></div>
+      <div class="brow" style="justify-content:flex-start"><button class="btn btn-p" onclick="recordPurchase()">Record & Print Receipt</button></div>
+    </div>
+    <div class="card"><div class="card-title">Recent Purchases</div>
+      <table><thead><tr><th>Product</th><th>Supplier</th><th style="width:38px">Qty</th><th style="width:80px">Total</th></tr></thead>
+      <tbody id="pu-hist"><tr><td colspan="4" style="text-align:center;color:var(--text-secondary);padding:14px;font-size:11px">No purchases yet</td></tr></tbody></table>
+    </div>
+  </div>
+</div>
+
+<!-- EXPENSES -->
+<div class="page" id="page-expenses">
+  <div class="pg-title">Expense Tracking</div>
+  <div class="g2">
+    <div class="card">
+      <div class="card-title">Record Expense</div>
+      <div class="fr">
+        <div class="fg"><label>Category</label>
+          <select id="ex-cat">
+            <option>Rent</option><option>Salaries</option><option>Utilities (water/electricity)</option>
+            <option>Internet & phone</option><option>Transport & delivery</option>
+            <option>Equipment maintenance</option><option>Licensing & permits</option>
+            <option>Cleaning & supplies</option><option>Other</option>
+          </select>
+        </div>
+        <div class="fg"><label>Amount (TZS)</label><input type="number" id="ex-amt" placeholder="e.g. 500000"/></div>
+      </div>
+      <div class="fg"><label>Description</label><input id="ex-desc" placeholder="e.g. Monthly rent — May 2026"/></div>
+      <div class="fr">
+        <div class="fg"><label>Date</label><input type="date" id="ex-date"/></div>
+        <div class="fg"><label>Paid By</label><select id="ex-pay"><option>Cash</option><option>Bank transfer</option><option>M-Pesa</option><option>Cheque</option></select></div>
+      </div>
+      <div class="brow" style="justify-content:flex-start"><button class="btn btn-p" onclick="recordExpense()">Record Expense</button></div>
+    </div>
+    <div class="card">
+      <div class="metric-grid" style="grid-template-columns:1fr 1fr;margin-bottom:12px">
+        <div class="mc"><div class="mc-label">Total Expenses</div><div class="mc-val red" id="ex-total">TZS 0</div></div>
+        <div class="mc"><div class="mc-label">This Month</div><div class="mc-val amber" id="ex-month">TZS 0</div></div>
+      </div>
+      <table><thead><tr><th>Category</th><th>Description</th><th style="width:80px">Amount</th><th style="width:60px">Date</th></tr></thead>
+      <tbody id="ex-list"><tr><td colspan="4" style="text-align:center;color:var(--text-secondary);padding:14px;font-size:11px">No expenses recorded yet</td></tr></tbody></table>
+    </div>
+  </div>
+</div>
+
+<!-- PATIENTS -->
+<div class="page" id="page-patients">
+  <div class="sec-hd">
+    <div class="pg-title" style="margin:0">Patient Records</div>
+    <button class="btn btn-p btn-sm" onclick="openAddPatient()">+ New Patient</button>
+  </div>
+  <div class="search-bar">
+    <input id="pt-search" placeholder="Search by name, phone, or patient ID..." oninput="renderPatients()"/>
+  </div>
+  <div id="pt-list"><div style="text-align:center;color:var(--text-secondary);padding:30px;font-size:12px">No patients yet. Click "+ New Patient" to register one.</div></div>
+</div>
+
+<!-- PRESCRIPTIONS -->
+<div class="page" id="page-prescriptions">
+  <div class="sec-hd">
+    <div class="pg-title" style="margin:0">Prescription & Dispensing Log</div>
+    <button class="btn btn-p btn-sm" onclick="openAddRx()">+ New Prescription</button>
+  </div>
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab(this,'rx-pending')">⏳ Pending</div>
+    <div class="tab" onclick="switchTab(this,'rx-dispensed')">✅ Dispensed</div>
+    <div class="tab" onclick="switchTab(this,'rx-all')">All Prescriptions</div>
+  </div>
+  <div id="rx-pending">
+    <div class="card"><table style="table-layout:fixed"><thead><tr><th style="width:85px">Rx #</th><th style="width:95px">Patient</th><th style="width:95px">Doctor</th><th>Drugs</th><th style="width:75px">Date</th><th style="width:70px">Status</th><th style="width:70px"></th></tr></thead>
+    <tbody id="rx-pending-body"><tr><td colspan="7" style="text-align:center;color:var(--text-secondary);padding:14px;font-size:11px">No pending prescriptions</td></tr></tbody></table></div>
+  </div>
+  <div id="rx-dispensed" style="display:none">
+    <div class="card"><table style="table-layout:fixed"><thead><tr><th style="width:85px">Rx #</th><th style="width:95px">Patient</th><th style="width:95px">Doctor</th><th>Drugs</th><th style="width:85px">Dispensed</th><th style="width:90px">By</th></tr></thead>
+    <tbody id="rx-dispensed-body"><tr><td colspan="6" style="text-align:center;color:var(--text-secondary);padding:14px;font-size:11px">None dispensed yet</td></tr></tbody></table></div>
+  </div>
+  <div id="rx-all" style="display:none">
+    <div class="card"><table style="table-layout:fixed"><thead><tr><th style="width:85px">Rx #</th><th style="width:95px">Patient</th><th>Drugs</th><th style="width:75px">Date</th><th style="width:80px">Status</th></tr></thead>
+    <tbody id="rx-all-body"><tr><td colspan="5" style="text-align:center;color:var(--text-secondary);padding:14px;font-size:11px">No prescriptions</td></tr></tbody></table></div>
+  </div>
+</div>
+
+<!-- INVENTORY -->
+<div class="page" id="page-inventory">
+  <div class="sec-hd"><div class="pg-title" style="margin:0">Inventory</div></div>
+  <div class="search-bar">
+    <input id="inv-search" placeholder="Search products..." oninput="filterInventory()"/>
+    <select id="inv-cat" onchange="filterInventory()" style="width:160px">
+      <option value="">All categories</option>
+      <option>Analgesic</option><option>Antibiotic</option><option>Antidiabetic</option>
+      <option>Antimalarial</option><option>Antihypertensive</option><option>Gastrointestinal</option>
+      <option>Rehydration</option><option>Supplement</option><option>Antiparasitic</option>
+      <option>Respiratory</option><option>Dermatology</option><option>OTC / General</option>
+    </select>
+  </div>
+  <div class="card" style="padding:0;overflow-x:auto">
+    <table style="table-layout:fixed">
+      <thead><tr>
+        <th style="width:150px;padding-left:14px">Product</th>
+        <th style="width:110px">Category</th>
+        <th style="width:55px">Stock</th>
+        <th style="width:85px">Unit Price</th>
+        <th style="width:85px">Cost Price</th>
+        <th style="width:95px">Expiry Date</th>
+        <th style="width:80px">Status</th>
+      </tr></thead>
+      <tbody id="inv-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- EXPIRY ALERTS -->
+<div class="page" id="page-expiry">
+  <div class="pg-title">Expiry Alerts</div>
+  <div class="metric-grid">
+    <div class="mc"><div class="mc-label">⛔ Expired</div><div class="mc-val red" id="ea-expired">0</div></div>
+    <div class="mc"><div class="mc-label">🔴 Expiring ≤30 days</div><div class="mc-val amber" id="ea-soon">0</div></div>
+    <div class="mc"><div class="mc-label">🟡 Expiring ≤90 days</div><div class="mc-val" id="ea-warn">0</div></div>
+    <div class="mc"><div class="mc-label">✅ Good</div><div class="mc-val green" id="ea-ok">0</div></div>
+  </div>
+  <div class="card" style="padding:0;overflow-x:auto">
+    <table style="table-layout:fixed">
+      <thead><tr>
+        <th style="width:160px;padding-left:14px">Product</th>
+        <th style="width:110px">Category</th>
+        <th style="width:55px">Stock</th>
+        <th style="width:100px">Expiry Date</th>
+        <th style="width:90px">Days Left</th>
+        <th style="width:80px">Status</th>
+      </tr></thead>
+      <tbody id="expiry-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- SUPPLIERS -->
+<div class="page" id="page-suppliers">
+  <div class="sec-hd">
+    <div class="pg-title" style="margin:0">Supplier Management</div>
+    <button class="btn btn-p btn-sm" onclick="openAddSupplier()">+ Add Supplier</button>
+  </div>
+  <div class="search-bar"><input id="sup-search" placeholder="Search suppliers..." oninput="renderSuppliers()"/></div>
+  <div id="sup-list"></div>
+</div>
+
+<!-- REPORTS -->
+<div class="page" id="page-reports">
+  <div class="sec-hd">
+    <div class="pg-title" style="margin:0">Reports</div>
+    <div style="display:flex;gap:7px">
+      <select id="rep-branch" onchange="renderReport(currentPeriod)" style="width:140px;font-size:11px">
+        <option value="all">All Branches</option>
+        <option value="HQ">HQ</option>
+        <option value="Mikocheni">Mikocheni</option>
+        <option value="Mbagala">Mbagala</option>
+        <option value="Mwanza">Mwanza</option>
+      </select>
+      <button class="btn btn-sm" onclick="exportCSV()">📥 Export CSV</button>
+    </div>
+  </div>
+  <div class="period-btns">
+    <button class="pb active" onclick="setPeriod(this,'daily')">Daily</button>
+    <button class="pb" onclick="setPeriod(this,'weekly')">Weekly</button>
+    <button class="pb" onclick="setPeriod(this,'monthly')">Monthly</button>
+    <button class="pb" onclick="setPeriod(this,'annual')">Annual</button>
+  </div>
+  <div class="metric-grid">
+    <div class="mc"><div class="mc-label">Total Sales</div><div class="mc-val green" id="r-sales">TZS 0</div></div>
+    <div class="mc"><div class="mc-label">Total Purchases</div><div class="mc-val amber" id="r-purch">TZS 0</div></div>
+    <div class="mc"><div class="mc-label">Total Expenses</div><div class="mc-val red" id="r-exp">TZS 0</div></div>
+    <div class="mc"><div class="mc-label">Net Profit</div><div class="mc-val green" id="r-profit">TZS 0</div></div>
+    <div class="mc"><div class="mc-label">Transactions</div><div class="mc-val" id="r-txns">0</div></div>
+    <div class="mc"><div class="mc-label">Patients Served</div><div class="mc-val blue" id="r-pts">0</div></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Sales vs Expenses</div>
+    <div style="display:flex;gap:16px;margin-bottom:10px;font-size:11px">
+      <span style="display:flex;align-items:center;gap:5px"><span style="width:12px;height:12px;border-radius:3px;background:var(--green);display:inline-block"></span>Sales</span>
+      <span style="display:flex;align-items:center;gap:5px"><span style="width:12px;height:12px;border-radius:3px;background:#ef4444;display:inline-block"></span>Expenses</span>
+    </div>
+    <div class="chart-wrap"><canvas id="r-chart"></canvas></div>
+  </div>
+</div>
+
+<!-- HISTORY -->
+<div class="page" id="page-history">
+  <div class="pg-title">Transaction History</div>
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab(this,'ht-sales')">Sales</div>
+    <div class="tab" onclick="switchTab(this,'ht-purchases')">Purchases</div>
+    <div class="tab" onclick="switchTab(this,'ht-expenses')">Expenses</div>
+  </div>
+  <div id="ht-sales"><div class="card"><div style="overflow-x:auto"><table style="table-layout:fixed">
+    <thead><tr><th style="width:90px">Receipt #</th><th style="width:100px">Customer</th><th style="width:50px">Items</th><th style="width:90px">Total</th><th style="width:70px">Payment</th><th style="width:80px">Branch</th><th style="width:90px">Time</th><th style="width:65px"></th></tr></thead>
+    <tbody id="hs-body"><tr><td colspan="8" style="text-align:center;color:var(--text-secondary);padding:16px;font-size:11px">No sales yet</td></tr></tbody>
+  </table></div></div></div>
+  <div id="ht-purchases" style="display:none"><div class="card"><div style="overflow-x:auto"><table style="table-layout:fixed">
+    <thead><tr><th style="width:90px">Invoice</th><th style="width:100px">Supplier</th><th style="width:120px">Product</th><th style="width:50px">Qty</th><th style="width:90px">Total</th><th style="width:80px">Branch</th><th style="width:65px"></th></tr></thead>
+    <tbody id="hp-body"><tr><td colspan="7" style="text-align:center;color:var(--text-secondary);padding:16px;font-size:11px">No purchases yet</td></tr></tbody>
+  </table></div></div></div>
+  <div id="ht-expenses" style="display:none"><div class="card"><div style="overflow-x:auto"><table style="table-layout:fixed">
+    <thead><tr><th style="width:120px">Category</th><th>Description</th><th style="width:90px">Amount</th><th style="width:80px">Payment</th><th style="width:80px">Branch</th><th style="width:80px">Date</th></tr></thead>
+    <tbody id="he-body"><tr><td colspan="6" style="text-align:center;color:var(--text-secondary);padding:16px;font-size:11px">No expenses yet</td></tr></tbody>
+  </table></div></div></div>
+</div>
+
+<!-- BRANCHES -->
+<div class="page" id="page-branches">
+  <div class="pg-title">Branch Overview</div>
+  <div class="metric-grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+    <div class="mc"><div class="mc-label">Total Branches</div><div class="mc-val blue">4</div></div>
+    <div class="mc"><div class="mc-label">Total Staff</div><div class="mc-val" id="br-staff">3</div></div>
+    <div class="mc"><div class="mc-label">Network Sales</div><div class="mc-val green" id="br-sales">TZS 0</div></div>
+    <div class="mc"><div class="mc-label">Network Profit</div><div class="mc-val green" id="br-profit">TZS 0</div></div>
+  </div>
+  <div class="g2" id="branch-cards"></div>
+</div>
+
+<!-- STAFF -->
+<div class="page" id="page-staff">
+  <div class="sec-hd">
+    <div class="pg-title" style="margin:0">Staff Accounts</div>
+    <button class="btn btn-p btn-sm" onclick="openAddStaff()">+ Add Staff</button>
+  </div>
+  <div id="staff-list"></div>
+</div>
+
+</div><!-- end .main -->
+</div><!-- end .app -->
+</div><!-- end #main-app -->
+
+<!-- MODAL -->
+<div class="overlay" id="modal-overlay">
+  <div class="modal" id="modal-box"></div>
+</div>
+
+<script>
+let currentUser=null, currentBranch='HQ', chartInst=null, currentPeriod='daily';
+let allSales=[], allPurchases=[], allExpenses=[], allPatients=[], allRx=[], saleItems=[];
+
+const USERS=[
+  {username:'admin',pin:'1234',name:'Admin User',role:'Administrator',initials:'AD',canAdmin:true,branch:'HQ'},
+  {username:'cashier',pin:'5678',name:'Jane Cashier',role:'Cashier',initials:'JC',canAdmin:false,branch:'HQ'},
+  {username:'pharmacist',pin:'9999',name:'Dr. Patel',role:'Pharmacist',initials:'DP',canAdmin:false,branch:'Mikocheni'}
+];
+
+const BRANCHES=[
+  {id:'HQ',name:'HQ — Kariakoo',address:'Kariakoo, Dar es Salaam',phone:'+255 22 123 4567',manager:'Admin User'},
+  {id:'Mikocheni',name:'Mikocheni Branch',address:'Mikocheni, Dar es Salaam',phone:'+255 22 234 5678',manager:'Dr. Patel'},
+  {id:'Mbagala',name:'Mbagala Branch',address:'Mbagala, Dar es Salaam',phone:'+255 22 345 6789',manager:'TBD'},
+  {id:'Mwanza',name:'Mwanza Branch',address:'Mwanza City, Mwanza',phone:'+255 28 456 7890',manager:'TBD'}
+];
+
+let SUPPLIERS=[
+  {id:'SUP001',name:'Tanzania Pharmaceutical Industries (TPI)',contact:'Ahmed Hassan',phone:'+255 22 211 0001',email:'orders@tpi.co.tz',address:'Dar es Salaam',products:'Generics, antibiotics',terms:'Net 30'},
+  {id:'SUP002',name:'Shelys Pharmaceuticals',contact:'Mary Wangwe',phone:'+255 22 211 0002',email:'supply@shelys.co.tz',address:'Dar es Salaam',products:'OTC, supplements',terms:'Net 14'},
+  {id:'SUP003',name:'Cosmos Limited',contact:'James Ouma',phone:'+255 22 211 0003',email:'cosmos@pharma.co.tz',address:'Nairobi (Kenya)',products:'Branded drugs',terms:'Net 30'},
+  {id:'SUP004',name:'Medisel Tanzania',contact:'Fatuma Ali',phone:'+255 22 211 0004',email:'sales@medisel.co.tz',address:'Arusha',products:'Antimalarials, injectables',terms:'Net 7'}
+];
+
+const today=new Date();
+function daysFromToday(d){return Math.round((new Date(d)-today)/(1000*86400));}
+
+let inventory=[
+  {name:'Panadol 500mg',cat:'Analgesic',price:1500,cost:800,stock:85,expiry:'2026-12-01'},
+  {name:'Ibuprofen 400mg',cat:'Analgesic',price:2000,cost:1000,stock:60,expiry:'2027-03-15'},
+  {name:'Tramadol 50mg',cat:'Analgesic',price:3500,cost:1800,stock:30,expiry:'2026-08-20'},
+  {name:'Amoxicillin 250mg',cat:'Antibiotic',price:3000,cost:1600,stock:42,expiry:'2026-06-10'},
+  {name:'Ciprofloxacin 500mg',cat:'Antibiotic',price:4500,cost:2200,stock:25,expiry:'2027-01-22'},
+  {name:'Metronidazole 200mg',cat:'Antibiotic',price:2500,cost:1200,stock:55,expiry:'2026-11-05'},
+  {name:'Doxycycline 100mg',cat:'Antibiotic',price:3000,cost:1400,stock:18,expiry:'2026-05-30'},
+  {name:'Metformin 500mg',cat:'Antidiabetic',price:2500,cost:1200,stock:60,expiry:'2027-02-14'},
+  {name:'Glibenclamide 5mg',cat:'Antidiabetic',price:1800,cost:900,stock:40,expiry:'2026-09-18'},
+  {name:'Insulin Glargine',cat:'Antidiabetic',price:18000,cost:10000,stock:3,expiry:'2025-12-01'},
+  {name:'Artemether 80mg',cat:'Antimalarial',price:5000,cost:2800,stock:5,expiry:'2026-07-15'},
+  {name:'Coartem 20/120mg',cat:'Antimalarial',price:8000,cost:4500,stock:20,expiry:'2026-10-30'},
+  {name:'Quinine 300mg',cat:'Antimalarial',price:2000,cost:1000,stock:35,expiry:'2027-04-01'},
+  {name:'Amlodipine 5mg',cat:'Antihypertensive',price:2000,cost:900,stock:50,expiry:'2027-06-20'},
+  {name:'Enalapril 10mg',cat:'Antihypertensive',price:2200,cost:1000,stock:45,expiry:'2027-05-10'},
+  {name:'ORS Sachet',cat:'Rehydration',price:500,cost:200,stock:200,expiry:'2026-12-31'},
+  {name:'IV Normal Saline 500ml',cat:'Rehydration',price:4000,cost:2200,stock:15,expiry:'2026-05-15'},
+  {name:'Omeprazole 20mg',cat:'Gastrointestinal',price:2500,cost:1200,stock:48,expiry:'2026-11-20'},
+  {name:'Loperamide 2mg',cat:'Gastrointestinal',price:1500,cost:700,stock:35,expiry:'2027-03-08'},
+  {name:'Mebendazole 100mg',cat:'Antiparasitic',price:1500,cost:700,stock:70,expiry:'2026-08-12'},
+  {name:'Albendazole 400mg',cat:'Antiparasitic',price:2000,cost:900,stock:45,expiry:'2026-10-25'},
+  {name:'Vitamin C 500mg',cat:'Supplement',price:1000,cost:450,stock:120,expiry:'2027-01-15'},
+  {name:'Vitamin D3 1000IU',cat:'Supplement',price:2500,cost:1200,stock:80,expiry:'2026-09-30'},
+  {name:'Folic Acid 5mg',cat:'Supplement',price:1200,cost:550,stock:90,expiry:'2027-02-28'},
+  {name:'Salbutamol Inhaler',cat:'Respiratory',price:9000,cost:5000,stock:12,expiry:'2026-07-01'},
+  {name:'Prednisolone 5mg',cat:'Respiratory',price:2000,cost:900,stock:40,expiry:'2026-12-05'},
+  {name:'Hydrocortisone cream',cat:'Dermatology',price:3500,cost:1800,stock:28,expiry:'2026-06-30'},
+  {name:'Clotrimazole cream',cat:'Dermatology',price:4000,cost:2000,stock:20,expiry:'2027-04-15'},
+  {name:'Cetrizine 10mg',cat:'OTC / General',price:1500,cost:700,stock:65,expiry:'2026-11-15'},
+  {name:'Multivitamin tabs',cat:'OTC / General',price:2000,cost:900,stock:100,expiry:'2027-01-30'}
+];
+
+function fmtTZS(n){return 'TZS '+Math.round(n).toLocaleString();}
+function nowStr(){return new Date().toLocaleString('en-TZ');}
+function todayStr(){return new Date().toISOString().split('T')[0];}
+function genId(p){return p+'-'+Date.now().toString().slice(-6);}
+
+// ===== AUTH =====
+function doLogin(){
+  const u=document.getElementById('l-user').value.trim().toLowerCase();
+  const p=document.getElementById('l-pin').value.trim();
+  const b=document.getElementById('l-branch').value;
+  const found=USERS.find(x=>x.username===u&&x.pin===p);
+  if(!found){document.getElementById('login-err').style.display='block';return;}
+  currentUser=found; currentBranch=b;
+  document.getElementById('login-screen').style.display='none';
+  document.getElementById('main-app').style.display='block';
+  document.getElementById('sb-av').textContent=found.initials;
+  document.getElementById('sb-name').textContent=found.name;
+  document.getElementById('sb-role').textContent=found.role;
+  document.getElementById('sb-branch-sel').value=b;
+  document.getElementById('staff-nav').style.display=found.canAdmin?'block':'none';
+  document.getElementById('ex-date').value=todayStr();
+  populateSelects(); renderInventory(); renderStaff(); renderSuppliers();
+  renderExpiryAlerts(); renderPatients(); renderRx(); renderBranches(); updateDashboard();
+}
+
+function doLogout(){
+  currentUser=null;
+  document.getElementById('main-app').style.display='none';
+  document.getElementById('login-screen').style.display='flex';
+  document.getElementById('l-user').value='';
+  document.getElementById('l-pin').value='';
+  document.getElementById('login-err').style.display='none';
+}
+
+function switchBranch(b){
+  currentBranch=b;
+  document.getElementById('d-branch-lbl').textContent=b;
+  updateDashboard();
+}
+
+// ===== NAVIGATION =====
+function nav(page,el){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+page).classList.add('active');
+  if(el)el.classList.add('active');
+  if(page==='reports')renderReport(currentPeriod);
+  if(page==='inventory')renderInventory();
+  if(page==='expiry')renderExpiryAlerts();
+  if(page==='suppliers')renderSuppliers();
+  if(page==='patients')renderPatients();
+  if(page==='prescriptions')renderRx();
+  if(page==='branches')renderBranches();
+  if(page==='staff')renderStaff();
+  if(page==='history'){renderSalesHistory();renderPurchaseHistory();renderExpenseHistory();}
+}
+
+function switchTab(el,id){
+  el.parentElement.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  ['rx-pending','rx-dispensed','rx-all','ht-sales','ht-purchases','ht-expenses'].forEach(s=>{
+    const e=document.getElementById(s);if(e)e.style.display='none';
+  });
+  const t=document.getElementById(id);if(t)t.style.display='block';
+}
+
+// ===== SELECTS =====
+function populateSelects(){
+  document.getElementById('sp').innerHTML='<option value="">-- select product --</option>'+
+    inventory.map(p=>`<option value="${p.name}|${p.price}">${p.name} — ${fmtTZS(p.price)}</option>`).join('');
+  document.getElementById('pu-prod').innerHTML='<option value="">-- select --</option>'+
+    inventory.map(p=>`<option>${p.name}</option>`).join('');
+  document.getElementById('pu-sup-sel').innerHTML='<option value="">-- select supplier --</option>'+
+    SUPPLIERS.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
+  refreshPatientSelect(); refreshRxSelect();
+}
+
+function refreshPatientSelect(){
+  document.getElementById('sp-pt').innerHTML='<option value="">Walk-in customer</option>'+
+    allPatients.map(p=>`<option value="${p.id}">${p.name} (${p.phone})</option>`).join('');
+}
+
+function refreshRxSelect(){
+  document.getElementById('srx').innerHTML='<option value="">None</option>'+
+    allRx.filter(r=>r.status==='Pending').map(r=>`<option value="${r.id}">${r.id} — ${r.patient}</option>`).join('');
+}
+
+// ===== SALES =====
+function addSaleItem(){
+  const sel=document.getElementById('sp').value;if(!sel)return;
+  const[name,price]=sel.split('|');
+  const qty=parseInt(document.getElementById('sq').value)||1;
+  const ex=saleItems.find(i=>i.name===name);
+  if(ex)ex.qty+=qty;else saleItems.push({name,price:parseFloat(price),qty});
+  renderSaleTable();
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  const sd=document.getElementById('sdisc');
+  if(sd)sd.addEventListener('input',renderSaleTable);
+});
+
+function renderSaleTable(){
+  const tb=document.getElementById('s-items');tb.innerHTML='';
+  if(!saleItems.length){tb.innerHTML='<tr><td colspan="4" style="text-align:center;color:var(--text-secondary);padding:14px;font-size:11px">No items added yet</td></tr>';
+    ['s-sub','s-vat','s-total'].forEach(id=>document.getElementById(id).textContent='TZS 0');
+    document.getElementById('s-disc-lbl').textContent='- TZS 0';return;}
+  let sub=0;
+  saleItems.forEach((item,i)=>{
+    const line=item.price*item.qty;sub+=line;
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${item.name}</td><td>${item.qty}</td><td>${fmtTZS(line)}</td><td><button class="btn btn-sm" onclick="removeSaleItem(${i})">✕</button></td>`;
+    tb.appendChild(tr);
+  });
+  const disc=parseFloat(document.getElementById('sdisc').value)||0;
+  const discAmt=sub*(disc/100);
+  const afterDisc=sub-discAmt;
+  const vat=afterDisc*0.18;
+  const total=afterDisc+vat;
+  document.getElementById('s-sub').textContent=fmtTZS(sub);
+  document.getElementById('s-disc-lbl').textContent='- '+fmtTZS(discAmt);
+  document.getElementById('s-vat').textContent=fmtTZS(vat);
+  document.getElementById('s-total').textContent=fmtTZS(total);
+}
+
+function removeSaleItem(i){saleItems.splice(i,1);renderSaleTable();}
+function clearSale(){saleItems=[];renderSaleTable();}
+
+function completeSale(){
+  if(!saleItems.length){alert('Please add at least one item.');return;}
+  const ptSel=document.getElementById('sp-pt').value;
+  const patient=ptSel?allPatients.find(p=>p.id===ptSel):null;
+  const customerName=patient?patient.name:'Walk-in';
+  const payment=document.getElementById('sm').value;
+  const rxId=document.getElementById('srx').value;
+  const disc=parseFloat(document.getElementById('sdisc').value)||0;
+  const sub=saleItems.reduce((a,i)=>a+i.price*i.qty,0);
+  const discAmt=sub*(disc/100);
+  const afterDisc=sub-discAmt;
+  const vat=afterDisc*0.18;
+  const total=afterDisc+vat;
+  const id=genId('RCP');
+  const sale={id,customer:customerName,patientId:ptSel,payment,rxId,disc,items:[...saleItems],sub,discAmt,vat,total,time:nowStr(),staff:currentUser.name,branch:currentBranch};
+  allSales.push(sale);
+  if(patient){patient.purchases=patient.purchases||[];patient.purchases.push({id,total,items:saleItems.map(i=>i.name).join(', '),time:nowStr()});}
+  if(rxId){const rx=allRx.find(r=>r.id===rxId);if(rx){rx.status='Dispensed';rx.dispensedBy=currentUser.name;rx.dispensedTime=nowStr();}}
+  saleItems.forEach(si=>{const inv=inventory.find(p=>p.name===si.name);if(inv)inv.stock=Math.max(0,inv.stock-si.qty);});
+  updateDashboard();refreshRxSelect();
+  showReceiptModal(buildSaleReceipt(sale));clearSale();
+  addActivity(`💊 Sale ${id} — ${fmtTZS(total)} — ${customerName}`);
+}
+
+function buildSaleReceipt(s){
+  const br=BRANCHES.find(b=>b.id===s.branch)||{address:s.branch};
+  let h=`<div class="receipt-hd"><div class="rb">⚕ EBENEZER DISPENSARY</div><div class="rs">${br.address}</div><div class="rs">${s.time}</div><div class="rs">Receipt: ${s.id} | Branch: ${s.branch}</div></div>`;
+  h+=`<div class="rl"><span>Customer:</span><span>${s.customer}</span></div>`;
+  h+=`<div class="rl"><span>Payment:</span><span>${s.payment}</span></div>`;
+  h+=`<div class="rl"><span>Staff:</span><span>${s.staff}</span></div>`;
+  if(s.rxId)h+=`<div class="rl"><span>Prescription:</span><span>${s.rxId}</span></div>`;
+  h+='<div style="border-top:1px dashed var(--border);margin:8px 0"></div>';
+  s.items.forEach(i=>h+=`<div class="rl"><span>${i.name} × ${i.qty}</span><span>${fmtTZS(i.price*i.qty)}</span></div>`);
+  h+=`<div class="rl bold"><span>Subtotal</span><span>${fmtTZS(s.sub)}</span></div>`;
+  if(s.disc>0)h+=`<div class="rl"><span>Discount (${s.disc}%)</span><span class="red">− ${fmtTZS(s.discAmt)}</span></div>`;
+  h+=`<div class="rl"><span>VAT (18%)</span><span>${fmtTZS(s.vat)}</span></div>`;
+  h+=`<div class="rl bold" style="font-size:14px"><span>TOTAL</span><span class="green">${fmtTZS(s.total)}</span></div>`;
+  h+='<div class="receipt-ft">Thank you for choosing Ebenezer Dispensary!<br>Serving you with care.</div>';
+  return h;
+}
+
+// ===== PURCHASES =====
+function recordPurchase(){
+  const supId=document.getElementById('pu-sup-sel').value;
+  const supplier
